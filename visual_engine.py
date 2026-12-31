@@ -18,6 +18,7 @@ CHALK = (242, 235, 217)          # #F2EBD9
 AMBER = (245, 166, 35)           # #F5A623
 AMBER_SOFT = (180, 120, 28)
 MUTED = (125, 128, 136)
+_SPOT_CACHE: dict = {}
 
 FONT_BOLD_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -37,19 +38,68 @@ def load_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont | ImageFon
     return ImageFont.load_default()
 
 
-def make_spotlight_bg(width: int, height: int, cx_ratio: float = 0.5, cy_ratio: float = 0.45) -> Image.Image:
-    """Create a quiet dark matte charcoal background with subtle warm center spotlight."""
+def make_spotlight_bg(
+    width: int,
+    height: int,
+    cx_ratio: float = 0.5,
+    cy_ratio: float = 0.45,
+    amber_boost: float = 0.0,
+) -> Image.Image:
+    """Create a quiet dark matte charcoal background with warm radial spotlight."""
     y, x = np.ogrid[:height, :width]
     cx, cy = width * cx_ratio, height * cy_ratio
-    max_r = math.hypot(width, height) * 0.55
+    max_r = math.hypot(width, height) * 0.52
     dist = np.sqrt((x - cx) ** 2 + (y - cy) ** 2) / max_r
-    glow = np.clip(1.0 - dist, 0.0, 1.0) ** 2.1
+    glow = np.clip(1.0 - dist, 0.0, 1.0) ** 2.0
 
     arr = np.zeros((height, width, 3), dtype=np.uint8)
-    arr[:, :, 0] = np.clip(BG_CHARCOAL[0] + glow * 34, 0, 255).astype(np.uint8)
-    arr[:, :, 1] = np.clip(BG_CHARCOAL[1] + glow * 31, 0, 255).astype(np.uint8)
-    arr[:, :, 2] = np.clip(BG_CHARCOAL[2] + glow * 26, 0, 255).astype(np.uint8)
+    r_gain = 38.0 + 36.0 * amber_boost
+    g_gain = 33.0 + 22.0 * amber_boost
+    b_gain = 26.0 + 4.0 * amber_boost
+    arr[:, :, 0] = np.clip(BG_CHARCOAL[0] + glow * r_gain, 0, 255).astype(np.uint8)
+    arr[:, :, 1] = np.clip(BG_CHARCOAL[1] + glow * g_gain, 0, 255).astype(np.uint8)
+    arr[:, :, 2] = np.clip(BG_CHARCOAL[2] + glow * b_gain, 0, 255).astype(np.uint8)
     return Image.fromarray(arr, mode="RGB")
+
+
+def _get_spotlight_tile(width: int, height: int, slot: int) -> Image.Image:
+    key = (width, height, slot)
+    if key in _SPOT_CACHE:
+        return _SPOT_CACHE[key]
+    if slot == 4:
+        img = make_spotlight_bg(width, height, cx_ratio=0.50, cy_ratio=0.45, amber_boost=0.85)
+    else:
+        cx_map = {0: 0.30, 1: 0.50, 2: 0.70, 3: 0.50}
+        cy_map = {0: 0.48, 1: 0.42, 2: 0.48, 3: 0.56}
+        img = make_spotlight_bg(width, height, cx_ratio=cx_map[slot], cy_ratio=cy_map[slot], amber_boost=0.12)
+    _SPOT_CACHE[key] = img
+    return img
+
+
+def _ease_out_cubic(p: float) -> float:
+    p = max(0.0, min(1.0, p))
+    return 1.0 - (1.0 - p) ** 3
+
+
+def infer_prop_from_text(text: str, caption: str, fallback: str) -> str:
+    blob = f"{caption} {text}".lower()
+    keyword_map = [
+        ("phone", (r"\bphone\b", r"\bscreen\b", r"\bscroll\w*\b", r"\bnotification\w*\b", r"\bsmartphone\b", r"\brectangle\b", r"\bvibrat\w*\b")),
+        ("mic", (r"\bvoice\b", r"\bsound\w*\b", r"\baudio\b", r"\bquiet\w*\b", r"\bdecibel\w*\b", r"\bmicrophone\b", r"\becho\w*\b", r"\bsilence\b", r"\bhear\b", r"\bhearing\b")),
+        ("brain", (r"\bbrain\b", r"\bneuron\w*\b", r"\bmind\b", r"\bskull\b", r"\bcortex\b", r"\bdopamine\b", r"\bmemory\b", r"\bmemories\b", r"\bprefrontal\b")),
+        ("eye", (r"\beye\b", r"\beyes\b", r"\bvision\b", r"\bhallucinat\w*\b", r"\bshadow\w*\b", r"\bblink\w*\b", r"\bstare\b")),
+        ("heart", (r"\bheart\w*\b", r"\bstress\b", r"\banxiety\b", r"\bpulse\b", r"\bpanic\b", r"\bfear\b", r"\badrenaline\b", r"\bamygdala\b", r"\balarm\b")),
+        ("door", (r"\bdoor\w*\b", r"\bforget\w*\b", r"\bdelete\w*\b", r"\bthreshold\b", r"\bwalk into\b")),
+        ("clock", (r"\bhour\w*\b", r"\bminute\w*\b", r"\bmidnight\b", r"\bsleep\w*\b", r"\b2 am\b", r"\bmorning\b", r"\ball-nighter\b")),
+        ("calendar", (r"\bdays?\b", r"\bweeks?\b", r"\byears?\b", r"\b1964\b", r"\bcentur\w*\b", r"\bhistor\w*\b", r"\bancient\b")),
+        ("campfire", (r"\bfire\b", r"\bcampfire\b", r"\bcaffeine\b", r"\bcoffee\b")),
+        ("bars", (r"\bpercent\b", r"%", r"\bstudy\b", r"\bscore\w*\b", r"\bbac\b", r"\bdata\b")),
+        ("crowd", (r"\bcrowd\b", r"\bsociety\b", r"\btribe\b", r"\bstranger\w*\b", r"\bsocial\b")),
+    ]
+    for prop, patterns in keyword_map:
+        if any(re.search(p, blob) for p in patterns):
+            return prop
+    return fallback if fallback in DIAGRAMS else "question"
 
 
 def wrap_text_safe(
@@ -219,6 +269,60 @@ def draw_diagram(
         font = load_font(max(16, int(24 * scale)), bold=True)
         day_num = 1 + (int(t * 1.4) % 11)
         draw.text((cx, cy + 10 * scale), f"DAY {day_num}", font=font, fill=CHALK, anchor="mm")
+    elif diagram == "phone":
+        w, h = 76 * scale, 130 * scale
+        draw.rounded_rectangle((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2), radius=int(12 * scale), outline=CHALK, fill=(28, 30, 36), width=lw)
+        scroll = (t * 28) % 34
+        for idx in range(3):
+            yy = cy - 34 * scale + ((idx * 26 + scroll) % 72 - 10) * scale
+            if cy - h / 2 + 16 * scale <= yy <= cy + h / 2 - 20 * scale:
+                draw.line((cx - 22 * scale, yy, cx + 22 * scale, yy), fill=AMBER if idx == 0 else MUTED, width=max(2, int(4 * scale)))
+        nr = (7 + 2 * math.sin(t * 6.0)) * scale
+        draw.ellipse((cx + w / 2 - 8 * scale - nr, cy - h / 2 + 8 * scale - nr, cx + w / 2 - 8 * scale + nr, cy - h / 2 + 8 * scale + nr), fill=AMBER)
+    elif diagram == "eye":
+        w, h = 78 * scale, 40 * scale * (0.9 + 0.1 * math.sin(t * 2.2))
+        draw.ellipse((cx - w, cy - h, cx + w, cy + h), outline=CHALK, width=lw)
+        ir = 24 * scale * pulse
+        shift_x = math.sin(t * 2.4) * 12 * scale
+        draw.ellipse((cx + shift_x - ir, cy - ir, cx + shift_x + ir, cy + ir), outline=AMBER, width=lw)
+        pr = 10 * scale
+        draw.ellipse((cx + shift_x - pr, cy - pr, cx + shift_x + pr, cy + pr), fill=AMBER)
+    elif diagram == "mic":
+        draw.rounded_rectangle((cx - 20 * scale, cy - 52 * scale, cx + 20 * scale, cy + 6 * scale), radius=int(18 * scale), outline=CHALK, fill=(32, 34, 40), width=lw)
+        draw.arc((cx - 34 * scale, cy - 28 * scale, cx + 34 * scale, cy + 28 * scale), 0, 180, fill=AMBER, width=lw)
+        draw.line((cx, cy + 28 * scale, cx, cy + 56 * scale), fill=CHALK, width=lw)
+        draw.line((cx - 24 * scale, cy + 56 * scale, cx + 24 * scale, cy + 56 * scale), fill=CHALK, width=lw)
+        for ring in range(2):
+            off = 44 * scale + ((t * 48 + ring * 26) % 44) * scale
+            draw.arc((cx - off, cy - 42 * scale, cx + off, cy + 16 * scale), -45, 45, fill=AMBER_SOFT, width=max(2, lw - 2))
+            draw.arc((cx - off, cy - 42 * scale, cx + off, cy + 16 * scale), 135, 225, fill=AMBER_SOFT, width=max(2, lw - 2))
+    elif diagram == "heart":
+        r = 60 * scale * pulse
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=AMBER_SOFT, width=max(2, lw - 1))
+        pts = []
+        span = 110 * scale
+        phase = (t * 2.2) % 1.0
+        for i in range(25):
+            u = i / 24
+            px = cx - span / 2 + u * span
+            d = abs(u - phase)
+            spike = -42 * scale * math.exp(-((d * 14) ** 2)) + 16 * scale * math.exp(-(((u - (phase + 0.08)) * 18) ** 2))
+            pts.append((px, cy + spike))
+        draw.line(pts, fill=AMBER, width=lw)
+    elif diagram == "crowd":
+        for idx, ox in enumerate((-50, 0, 50)):
+            col = AMBER if idx == 1 else MUTED
+            sc = 0.85 if idx != 1 else 1.05
+            sx = cx + ox * scale
+            sy = cy + (12 if idx != 1 else 0) * scale + math.sin(t * 2.6 + idx) * 4 * scale
+            draw.ellipse((sx - 14 * sc * scale, sy - 42 * sc * scale, sx + 14 * sc * scale, sy - 14 * sc * scale), outline=col, width=max(2, lw - 1))
+            draw.arc((sx - 24 * sc * scale, sy - 10 * sc * scale, sx + 24 * sc * scale, sy + 56 * sc * scale), 180, 360, fill=col, width=max(2, lw - 1))
+    elif diagram == "door":
+        w, h = 84 * scale, 132 * scale
+        glow_w = int(6 + 10 * abs(math.sin(t * 2.2)))
+        draw.rectangle((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2), outline=CHALK, fill=(38, 34, 24), width=lw)
+        draw.rectangle((cx - w / 2 + glow_w, cy - h / 2 + 6, cx + w / 2 - glow_w, cy + h / 2 - 4), fill=(95, 68, 22))
+        draw.ellipse((cx + w / 2 - 18 * scale, cy + 4 * scale, cx + w / 2 - 10 * scale, cy + 12 * scale), fill=AMBER)
     else:  # glowing question mark
         r = 62 * scale * pulse
         draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=AMBER_SOFT, width=max(2, lw - 1))
@@ -227,7 +331,7 @@ def draw_diagram(
 
 
 POSES = ["thinking", "pointing", "walking", "startled"]
-DIAGRAMS = ["brain", "clock", "wave", "campfire", "bars", "calendar", "question"]
+DIAGRAMS = ["brain", "clock", "wave", "campfire", "bars", "calendar", "phone", "eye", "mic", "heart", "crowd", "door", "question"]
 
 
 def _split_subtitle_chunks(text: str, words_per_chunk: int = 4) -> List[str]:
