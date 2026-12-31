@@ -2,7 +2,7 @@ name: Daily Morning Short (oddlyHuman HQ)
 
 on:
   schedule:
-    - cron: '37 4 * * *' # ~10:00 AM IST
+    - cron: '37 4 * * *' # ~10:07 AM IST
   workflow_dispatch:
 
 permissions:
@@ -36,42 +36,50 @@ jobs:
         run: python -m py_compile storyline_engine.py visual_engine.py render_short.py
 
       - name: Render Morning Short (9:16 720x1280)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python render_short.py --out-dir build_short
 
       - name: QA gate check (before Release)
+        env:
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
         run: |
           python - << 'EOF'
-          import json
+          import json, os
           meta = json.loads(open("build_short/short_meta.json", encoding="utf-8").read())
           if not meta.get("qa_passed", False):
-              raise SystemExit(f"QA gate failed; release NOT created: {meta.get('qa_details')}")
-          print("QA gate passed")
+              raise SystemExit(f"QA gate failed; release & webhook blocked: {meta.get('qa_details')}")
+          if not os.environ.get("MAKE_WEBHOOK_URL", "").strip():
+              raise SystemExit("MAKE_WEBHOOK_URL secret is missing.")
+          print("QA gate passed.")
           EOF
 
       - name: Upload assets to GitHub Release & trigger Make.com webhook
         env:
-          GITHUB_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
+          GITHUB_REPO: ${{ github.repository }}
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
         run: |
           TAG="short-$(date -u +'%Y%m%d-%H%M%S')"
           gh release create "$TAG" build_short/short.mp4 build_short/short_thumb.png build_short/short_meta.json \
             --title "oddlyHuman Short $TAG" \
             --notes "Automated Morning Short release"
-          VIDEO_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/short.mp4"
-          THUMB_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/short_thumb.png"
+          VIDEO_URL="https://github.com/${GITHUB_REPO}/releases/download/${TAG}/short.mp4"
+          THUMB_URL="https://github.com/${GITHUB_REPO}/releases/download/${TAG}/short_thumb.png"
           export VIDEO_URL THUMB_URL
           python - << 'EOF'
           import json, os, requests
           meta = json.loads(open("build_short/short_meta.json", encoding="utf-8").read())
           meta["video_url"] = os.environ["VIDEO_URL"]
           meta["thumbnail_url"] = os.environ["THUMB_URL"]
-          if not meta.get("qa_passed", False):
-              raise SystemExit(f"QA gate failed; webhook NOT called: {meta.get('qa_details')}")
-          url = os.environ.get("MAKE_WEBHOOK_URL", "").strip()
-          if not url:
-              raise SystemExit("MAKE_WEBHOOK_URL secret is missing.")
-          r = requests.post(url, json=meta, timeout=60)
+          r = requests.post(os.environ["MAKE_WEBHOOK_URL"].strip(), json=meta, timeout=60)
           r.raise_for_status()
           print("Webhook sent:", r.status_code)
           EOF
+
+      - name: Save used_topics.json (prevents repeats & 60-day pause)
+        run: |
+          git config user.name "oddlyhuman-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add used_topics.json
+          git diff --cached --quiet || (git commit -m "Record used Short topic" && git push)
