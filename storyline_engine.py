@@ -84,7 +84,7 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
 
     try:
         from google import genai
-      except ImportError as exc:
+    except ImportError as exc:
         print(f"[WARN] google-genai import failed: {exc}")
         return None
     model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
@@ -106,7 +106,7 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
         "caption (short 2-5 word uppercase overlay), text (spoken narration paragraph)."
     )
 
-  client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key)
     for attempt in range(2):
         try:
             active_prompt = prompt if attempt == 0 else (
