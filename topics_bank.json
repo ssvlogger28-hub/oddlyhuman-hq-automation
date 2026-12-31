@@ -1,0 +1,137 @@
+{
+  "models": ["Zenn", "Axen", "GranKhelafa", "Paint Guy", "PULSAR"],
+  "outliers_reference": ["Phili", "Chill008", "Infinite-If", "Neurodex"],
+  "shorts": [
+    {
+      "id": "s01",
+      "model": "Zenn",
+      "title": "Why You Hear Your Own Name In Complete Silence",
+      "thumb_words": "WAIT... WHO?",
+      "visual_focus": "brain_question",
+      "spoiler_words": ["pareidolia", "apophenia"],
+      "tags": ["sleep science", "brain science", "human psychology", "weird science", "neuroscience", "psychology facts", "oddly human", "shorts"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Pareidolia",
+        "https://walkerlab.berkeley.edu/reprints/Yoo-Walker_CurrBiol_2007.pdf"
+      ],
+      "beats": [
+        {"pose": "thinking", "diagram": "wave", "caption": "EVER HEARD YOUR NAME\nIN AN EMPTY ROOM?", "text": "Have you ever been completely alone in a quiet room and suddenly felt sure someone just called your name?"},
+        {"pose": "startled", "diagram": "clock", "caption": "YOUR EARS DID NOT FAIL", "text": "It feels eerie, but your ears didn't malfunction. You didn't imagine it out of boredom either."},
+        {"pose": "pointing", "diagram": "brain", "caption": "A SURVIVAL SHORTCUT", "text": "For hundreds of thousands of years, missing a real voice in the dark was far more dangerous than hearing a fake one."},
+        {"pose": "thinking", "diagram": "wave", "caption": "NOISE BECOMES MEANING", "text": "So your brain scans background static — fans, wind, silence — and aggressively predicts familiar patterns."},
+        {"pose": "pointing", "diagram": "question", "caption": "PATTERN OVER REALITY", "text": "The twist? It happens because your brain is a prediction machine first, and a recording device second. Scientists call this auditory pareidolia."}
+      ]
+    },
+    {
+      "id": "s02",
+      "model": "Axen",
+      "title": "How Ancient Humans Woke Up On Time Without Alarms",
+      "thumb_words": "NO ALARM?",
+      "visual_focus": "campfire_question",
+      "spoiler_words": ["biphasic", "circadian"],
+      "tags": ["ancient humans", "human evolution", "sleep science", "history explained", "human body", "weird facts", "oddly human", "shorts"],
+      "sources": [
+        "https://www.history.com/news/medieval-sleep-patterns-biphasic"
+      ],
+      "beats": [
+        {"pose": "thinking", "diagram": "clock", "caption": "NO PHONE. NO ALARM.", "text": "For ten thousand years, humans had no alarms, no watches, and no glowing screens. So how did they wake up on time?"},
+        {"pose": "walking", "diagram": "campfire", "caption": "TWO SLEEPS A NIGHT", "text": "First, they didn't sleep in one long eight-hour block like we force ourselves to do today."},
+        {"pose": "pointing", "diagram": "wave", "caption": "THE SECRET WATCHMAN", "text": "Historians found that communities naturally woke up for a quiet hour in the middle of the night — talking, tending fires, or watching the dark."},
+        {"pose": "thinking", "diagram": "brain", "caption": "SUNLIGHT + TEMPERATURE", "text": "And morning wasn't triggered by noise. It was locked to dropping night temperatures and the first blue wavelengths of dawn."},
+        {"pose": "pointing", "diagram": "question", "caption": "BUILT-IN BIOLOGY", "text": "The real reason you hate your alarm is simple: it violently interrupts a circadian rhythm built to wake slowly with the sun."}
+      ]
+    },
+    {
+      "id": "s03",
+      "model": "PULSAR",
+      "title": "Why The Quietest Room On Earth Breaks Your Focus",
+      "thumb_words": "TOO QUIET",
+      "visual_focus": "brain_question",
+      "spoiler_words": ["anechoic", "orfield"],
+      "tags": ["neuroscience", "brain science", "sleep science", "mystery explained", "human psychology", "weird science", "oddly human", "shorts"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Anechoic_chamber"
+      ],
+      "beats": [
+        {"pose": "startled", "diagram": "wave", "caption": "HEAR YOUR OWN BLOOD", "text": "Inside the quietest rooms on Earth, there is no echo at all — just a heavy pressure that makes people hear their own blood moving."},
+        {"pose": "thinking", "diagram": "clock", "caption": "THE 45-MINUTE MYTH", "text": "You've probably heard nobody survives more than forty-five minutes inside. That part is actually an internet myth."},
+        {"pose": "pointing", "diagram": "brain", "caption": "REAL SENSORY STARVATION", "text": "What really happens is stranger. When external sound drops near zero, your brain cranks its internal volume knob all the way up."},
+        {"pose": "walking", "diagram": "wave", "caption": "YOUR OWN BODY LOUD", "text": "Suddenly your blinking eyelids, your neck tendons, and your heartbeat sound loud enough to echo inside your skull."},
+        {"pose": "pointing", "diagram": "question", "caption": "SILENCE IS UNNATURAL", "text": "The real reveal is uncomfortable: your brain hates absolute zero noise because in nature, total silence usually meant danger was close."}
+      ]
+    }
+  ],
+  "long": [
+    {
+      "id": "l01",
+      "model": "Zenn",
+      "title": "What Really Happens When You Don't Sleep For 3 Days?",
+      "thumb_words": "NO SLEEP",
+      "visual_focus": "brain_question",
+      "spoiler_words": ["hallucinations", "randy gardner", "glymphatic"],
+      "tags": [
+        "sleep science",
+        "neuroscience",
+        "sleep deprivation",
+        "sleep deprivation effects",
+        "72 hours without sleep",
+        "human body",
+        "psychology facts",
+        "oddly human"
+      ],
+      "sources": [
+        "https://www.researchgate.net/publication/13990100_Fatigue_alcohol_and_performance_impairment",
+        "https://walkerlab.berkeley.edu/reprints/Yoo-Walker_CurrBiol_2007.pdf",
+        "https://neurosity.co/guides/glymphatic-system-brain-waste-clearance",
+        "https://en.wikipedia.org/wiki/Randy_Gardner_sleep_deprivation_experiment"
+      ],
+      "topic_brief": "Step-by-step neuroscience of staying awake from Hour 0 to Hour 72: Dawson & Reid (1997) alcohol equivalence (17h = 0.05% BAC, 24h = 0.10% BAC), Maiken Nedergaard (2012-2013) glymphatic waste clearance (~10x more active asleep), Yoo & Walker (2007) +60% amygdala reactivity after ~35h, microsleeps, why caffeine hides impairment without restoring judgment, and Randy Gardner's 1964 264-hour experiment (failing serial sevens at 65). Main twist revealed at ~88%: your brain stops trusting external reality and begins confusing internal noise with the real world."
+    },
+    {
+      "id": "l02",
+      "model": "Axen",
+      "title": "How Did Ancient Humans Survive Without Dentists?",
+      "thumb_words": "NO DENTIST?",
+      "visual_focus": "stickman_question",
+      "spoiler_words": ["beeswax", "flint drill"],
+      "tags": [
+        "ancient humans",
+        "human evolution",
+        "history explained",
+        "medical history",
+        "archaeology",
+        "human body",
+        "science explained",
+        "oddly human"
+      ],
+      "sources": [
+        "https://www.nature.com/articles/440755a",
+        "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0044904"
+      ],
+      "topic_brief": "Archaeological discoveries of prehistoric dentistry including 9,000-year-old drilled molars at Mehrgarh (Nature 2006) and the 6,500-year-old beeswax filling in Slovenia (PLOS ONE 2012). Why hunter-gatherers actually had fewer cavities than early farmers, how grain changed teeth, and the ~88% twist about how modern sugar—not ancient ignorance—created the modern dental crisis."
+    },
+    {
+      "id": "l03",
+      "model": "GranKhelafa",
+      "title": "Why You Hate The Sound Of Your Own Voice",
+      "thumb_words": "NOT YOURS?",
+      "visual_focus": "wave_question",
+      "spoiler_words": ["bone conduction", "voice confrontation"],
+      "tags": [
+        "human psychology",
+        "neuroscience",
+        "brain science",
+        "psychology facts",
+        "science explained",
+        "human body",
+        "weird science",
+        "oddly human"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Bone_conduction",
+        "https://pubmed.ncbi.nlm.nih.gov/16904917/"
+      ],
+      "topic_brief": "Why hearing a recording of your voice feels jarring: bone conduction versus air conduction, the psychological shock researchers call voice confrontation, and the ~88% twist showing that everyone else has always heard the 'recording' version of you—it is only unfamiliar to one person on Earth."
+    }
+  ]
+}
