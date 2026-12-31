@@ -16,7 +16,9 @@ from storyline_engine import (
     build_description,
     build_make_payload,
     count_words,
+    mark_topic_used,
     pick_topic,
+    pick_unused_topic,
     run_qa_gate,
     select_voice_ab,
     strip_cliches,
@@ -103,7 +105,7 @@ def main() -> None:
     tmp_dir = out_dir / "tmp"
     tmp_dir.mkdir(exist_ok=True)
 
-    topic = pick_topic("shorts", path="topics_bank.json", day_offset=args.day_offset)
+    topic = pick_topic("shorts", path="topics_bank.json", day_offset=args.day_offset) if args.smoke_test else pick_unused_topic("shorts", path="topics_bank.json", used_path="used_topics.json", day_offset=args.day_offset)
     beats = topic["beats"]
     voice, voice_round = select_voice_ab()
     if args.smoke_test:
@@ -175,6 +177,8 @@ def main() -> None:
 
     meta_path = out_dir / "short_meta.json"
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    if qa["passed"] and not args.smoke_test:
+        mark_topic_used("shorts", topic["title"], path="used_topics.json")
     print(json.dumps({"mp4": str(out_mp4), "thumb": str(out_thumb), "qa": qa, "voice": voice_round}, indent=2))
 
     if args.notify_webhook and os.getenv("MAKE_WEBHOOK_URL"):
