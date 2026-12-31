@@ -319,13 +319,20 @@ def generate_thumbnail_v3(
 
     # 2-4 huge high-contrast words on right (safe from bottom-right duration badge)
     safe_words = " ".join(words.upper().split()[:4])
-    t_font = load_font(104 if width > height else 86, bold=True)
-    lines, _ = wrap_text_safe(draw, safe_words, t_font, int(width * 0.42))
+    max_text_w = int(width * 0.42)
+    font_size = 104 if width > height else 86
+    t_font = load_font(font_size, bold=True)
+    lines, overflow = wrap_text_safe(draw, safe_words, t_font, max_text_w)
+    while (overflow or len(lines) > 2) and font_size > 44:
+        font_size -= 6
+        t_font = load_font(font_size, bold=True)
+        lines, overflow = wrap_text_safe(draw, safe_words, t_font, max_text_w)
+    line_step = int(font_size * 1.1)
     y = int(height * 0.58)
     for idx, line in enumerate(lines[:2]):
         color = AMBER if idx == len(lines[:2]) - 1 else CHALK
         draw.text((width * 0.74, y), line, font=t_font, fill=color, anchor="mm")
-        y += 108
+        y += line_step
 
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
