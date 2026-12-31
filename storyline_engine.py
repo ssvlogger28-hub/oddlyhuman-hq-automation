@@ -426,3 +426,117 @@ def build_make_payload(
         "qa_passed": qa_result["passed"],
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
+
+
+def load_used_topics(path: str | Path = "used_topics.json") -> Dict[str, List[str]]:
+    p = Path(path)
+    if not p.exists():
+        return {"shorts": [], "long": []}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return {
+            "shorts": list(data.get("shorts", [])),
+            "long": list(data.get("long", [])),
+        }
+    except Exception:
+        return {"shorts": [], "long": []}
+
+
+def mark_topic_used(kind: str, title: str, path: str | Path = "used_topics.json") -> None:
+    data = load_used_topics(path)
+    lst = data.setdefault(kind, [])
+    if title not in lst:
+        lst.append(title)
+    Path(path).write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def generate_unique_topic_gemini(kind: str, used_titles: List[str]) -> Dict[str, Any] | None:
+    """Auto-generate a brand-new, non-repeating oddlyHuman HQ topic daily via Gemini."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        print("[WARN] GEMINI_API_KEY missing; cannot auto-generate fresh topic.")
+        return None
+    try:
+        from google import genai
+    except ImportError as exc:
+        print(f"[WARN] google-genai import failed: {exc}")
+        return None
+
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+    excluded = "\n".join(f"- {t}" for t in used_titles[-80:]) or "- (none yet)"
+    is_short = (kind == "shorts")
+
+    if is_short:
+        schema_note = (
+            "Return ONLY a JSON object with keys: "
+            "id (short unique slug), title (curiosity-driven 6-10 words, no spoilers), "
+            "thumb_words (2-3 uppercase words, no spoilers), spoiler_words (list of 2-3 reveal words), "
+            "visual_focus (brain_question|campfire_question|wave_question|stickman_question), "
+            "sources (list of 1-2 REAL public Wikipedia/NIH/PubMed/Britannica URLs), "
+            "tags (EXACTLY 8 lowercase SEO tags), "
+            "beats (array of 12 short punchy beats totaling 105-125 spoken words for 40-50s narration; "
+            "each beat has pose, diagram, caption (2-4 uppercase words), text (1 crisp sentence))."
+        )
+    else:
+        schema_note = (
+            "Return ONLY a JSON object with keys: "
+            "id (short unique slug), title (curiosity-driven 7-12 words, no spoilers), "
+            "thumb_words (2-3 uppercase words, no spoilers), spoiler_words (list of 2-3 reveal words), "
+            "visual_focus (brain_question|campfire_question|wave_question|stickman_question), "
+            "topic_brief (2-3 sentences of real verifiable science/history facts), "
+            "sources (list of 2 REAL public Wikipedia/NIH/PubMed/Britannica URLs), "
+            "tags (EXACTLY 8 lowercase SEO tags)."
+        )
+
+    prompt = (
+        "You are the viral topic researcher for oddlyHuman HQ, an English Tier-1 2D minimalist stickman "
+        "explainer channel covering weird human psychology, brain glitches, sleep, memory, and ancient human survival "
+        "(style benchmark: Zenn, Axen, GranKhelafa, Paint Guy, PULSAR).\n"
+        f"Invent ONE brand-new {'YouTube Short' if is_short else '8-10 minute documentary'} topic that is "
+        "scientifically real, counter-intuitive, and makes viewers click immediately.\n"
+        f"NEVER repeat or paraphrase any of these previously used titles:\n{excluded}\n\n"
+        f"{schema_note}"
+    )
+
+    try:
+        client = genai.Client(api_key=api_key)
+        resp = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config={"response_mime_type": "application/json"},
+        )
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", (resp.text or "").strip(), flags=re.IGNORECASE | re.DOTALL).strip()
+        topic = json.loads(raw)
+        if not isinstance(topic, dict) or not topic.get("title"):
+            return None
+        title_low = topic["title"].strip().lower()
+        if any(title_low == u.strip().lower() for u in used_titles):
+            print(f"[WARN] Generated duplicate title rejected: {topic['title']}")
+            return None
+        tags = [str(t).strip().lower() for t in topic.get("tags", []) if str(t).strip()]
+        while len(tags) < 8:
+            tags.append(["psychology", "human brain", "neuroscience", "human behavior", "science explainer", "ancient humans", "oddly human", "mind facts"][len(tags)])
+        topic["tags"] = tags[:8]
+        if is_short and (not isinstance(topic.get("beats"), list) or len(topic["beats"]) < 6):
+            print("[WARN] Generated Short topic missing beats; falling back.")
+            return None
+        print(f"[OK] Auto-generated fresh {kind} topic: {topic['title']}")
+        return topic
+    except Exception as exc:
+        print(f"[WARN] Topic auto-generation failed ({model_name}): {exc}")
+        return None
+
+
+def pick_unused_topic(kind: str, path: str | Path = "topics_bank.json", used_path: str | Path = "used_topics.json", day_offset: int = 0) -> Dict[str, Any]:
+    used = load_used_topics(used_path).get(kind, [])
+    used_low = {u.strip().lower() for u in used}
+    fresh = generate_unique_topic_gemini(kind, used)
+    if fresh:
+        return fresh
+    # Fallback: pick first unused item from topics_bank.json
+    bank = load_topics_bank(path)
+    for item in bank[kind]:
+        if item["title"].strip().lower() not in used_low:
+            print(f"[INFO] Using unused bank topic: {item['title']}")
+            return item
+    raise RuntimeError(f"No unused {kind} topics left and Gemini auto-generation failed.")
