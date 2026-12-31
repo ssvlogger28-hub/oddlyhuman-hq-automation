@@ -105,7 +105,7 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
 
     try:
         client = genai.Client(api_key=api_key)
-        resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+        resp = client.models.generate_content(model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"), contents=prompt, config={"response_mime_type": "application/json"})
         raw = (resp.text or "").strip()
         raw = re.sub(r"^```json\s*|\s*```$", "", raw, flags=re.IGNORECASE | re.DOTALL).strip()
         beats = json.loads(raw)
