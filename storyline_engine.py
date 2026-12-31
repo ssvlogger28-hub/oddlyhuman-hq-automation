@@ -378,7 +378,8 @@ def run_qa_gate(
     # 5. Thumbnail v3: no spoiler words, 2-4 words, file exists
     joined = f"{title} {thumb_words}".lower()
     spoilers_found = [w for w in spoiler_words if w.lower() in joined]
-    word_len = len(thumb_words.split())
+    tw_str = " ".join(str(w) for w in thumb_words) if isinstance(thumb_words, (list, tuple)) else str(thumb_words)
+    word_len = len(tw_str.split())
     checks["5_thumbnail_v3_clean"] = {
         "pass": thumb_path.exists() and thumb_path.stat().st_size > 10_000 and 1 <= word_len <= 4 and not spoilers_found,
         "detail": f"words={word_len}, spoilers={spoilers_found}",
@@ -513,6 +514,8 @@ def generate_unique_topic_gemini(kind: str, used_titles: List[str]) -> Dict[str,
         if any(title_low == u.strip().lower() for u in used_titles):
             print(f"[WARN] Generated duplicate title rejected: {topic['title']}")
             return None
+        if isinstance(topic.get("thumb_words"), (list, tuple)):
+            topic["thumb_words"] = " ".join(str(w).strip() for w in topic["thumb_words"] if str(w).strip())
         tags = [str(t).strip().lower() for t in topic.get("tags", []) if str(t).strip()]
         while len(tags) < 8:
             tags.append(["psychology", "human brain", "neuroscience", "human behavior", "science explainer", "ancient humans", "oddly human", "mind facts"][len(tags)])
