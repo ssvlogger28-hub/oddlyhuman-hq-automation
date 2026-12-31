@@ -423,7 +423,7 @@ def build_make_payload(
         "description": description,
         "tags": tags[:8],
         "category_id": "27",  # Education
-        "privacy": "unlisted",
+        "privacy": "public",
         "made_for_kids": False,
         "contains_synthetic_media": True,  # AI / Altered Content = Yes
         "language": "en",
