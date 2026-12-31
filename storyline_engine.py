@@ -95,14 +95,21 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
         f"Title: {topic['title']}\n"
         f"Core brief (ONLY use verifiable facts here; never invent statistics or fake studies): {topic['topic_brief']}\n"
         f"Verified sources to stay consistent with: {', '.join(topic['sources'])}\n\n"
-        "STRICT RULES:\n"
-      "- Total spoken words MUST be between 1450 and 1600 words (~8.5 to 10 minutes). Write rich paragraphs of ~150 words each.\n"
-        "- Open-Loop No-Spoiler structure: fast curiosity hook in first 15 seconds, escalating "
-        "evidence/psychology/history in the middle, 'why most people get this wrong' myth-bust, "
-        "and hold the final reveal/twist until ~88% of the script.\n"
-        "- Zero AI cliches (never say 'In today's video', 'Let's dive in', 'Hey guys', 'Without further ado').\n"
+        "STRICT STORYLINE v4 RETENTION RULES:\n"
+        "- Total spoken words MUST be between 1450 and 1600 words (~8.5 to 10 minutes). Write 10 beats of ~150 words each.\n"
+        "- Beat 1 (0-40s Hook): Start directly inside a relatable second-person moment ('Right now...' or 'Think about the last time...'), "
+        "then shatter the normal assumption with one specific strange fact. Open ONE big unanswered question. Zero intros.\n"
+        "- Beats 2-7 (Escalating Open Loops): Every beat MUST end with a micro-cliffhanger / forward pull ('But that creates a weirder problem...', "
+        "'And wait until you see what happens at hour...'). Stack real experiments, years, researchers, and physical mechanisms.\n"
+        "- Beat 4 or 5 MUST bust a popular internet myth with concrete evidence.\n"
+        "- Beat 8 (80% False Answer): Give the obvious explanation — then knock it down immediately.\n"
+        "- Beat 9 (~88% Main Twist / Payoff): Deliver the true counter-intuitive reveal you teased in Beat 1.\n"
+        "- Beat 10 (Full-Circle Callback): Tie it directly back to the viewer's everyday life (phone, bedroom, mirror, fear) with a memorable final line. No subscribe begging.\n"
+        "- Style: punchy varied sentence lengths (short 4-word hits mixed with flowing lines), vivid sensory verbs, zero filler, ZERO AI cliches "
+        "(never 'In today's video', 'Let's dive in', 'Hey guys', 'Without further ado', 'crucial', 'fascinating', 'testament').\n"
         "- Return ONLY valid JSON array of 10 objects with keys: "
-        "pose (thinking|pointing|walking|startled), diagram (brain|clock|wave|campfire|bars|calendar|question), "
+        "pose (thinking|pointing|walking|startled), "
+        "diagram (brain|clock|wave|campfire|bars|calendar|phone|eye|mic|heart|crowd|door|question), "
         "caption (short 2-5 word uppercase overlay), text (spoken narration paragraph)."
     )
 
@@ -123,6 +130,7 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
             if not isinstance(beats, list) or len(beats) < 8:
                 print(f"[WARN] Gemini attempt {attempt+1} invalid beats count: {len(beats) if isinstance(beats, list) else type(beats)}")
                 continue
+            beats = [b for b in beats if isinstance(b, dict)]
             for b in beats:
                 b["text"] = strip_cliches(str(b.get("text", "")))
             total = sum(count_words(b["text"]) for b in beats)
@@ -376,9 +384,9 @@ def run_qa_gate(
     }
 
     # 5. Thumbnail v3: no spoiler words, 2-4 words, file exists
-    joined = f"{title} {thumb_words}".lower()
-    spoilers_found = [w for w in spoiler_words if w.lower() in joined]
     tw_str = " ".join(str(w) for w in thumb_words) if isinstance(thumb_words, (list, tuple)) else str(thumb_words)
+    joined = f"{title} {tw_str}".lower()
+    spoilers_found = [w for w in spoiler_words if str(w).strip() and re.search(rf"\b{re.escape(str(w).strip().lower())}\b", joined)]
     word_len = len(tw_str.split())
     checks["5_thumbnail_v3_clean"] = {
         "pass": thumb_path.exists() and thumb_path.stat().st_size > 10_000 and 1 <= word_len <= 4 and not spoilers_found,
@@ -475,8 +483,13 @@ def generate_unique_topic_gemini(kind: str, used_titles: List[str]) -> Dict[str,
             "visual_focus (brain_question|campfire_question|wave_question|stickman_question), "
             "sources (list of 1-2 REAL public Wikipedia/NIH/PubMed/Britannica URLs), "
             "tags (EXACTLY 8 lowercase SEO tags), "
-            "beats (array of 12 short punchy beats totaling 105-125 spoken words for 40-50s narration; "
-            "each beat has pose, diagram, caption (2-4 uppercase words), text (1 crisp sentence))."
+            "beats (array of 12 razor-sharp beats totaling 105-125 spoken words for 40-50s narration; "
+            "Beat 1 MUST be a shocking 2-second pattern-interrupt hook with zero intro; "
+            "Beats 2-9 escalate tension with one micro-curiosity turn every 2 beats and one myth-bust; "
+            "Beat 10-11 hold the counter-intuitive twist until ~85% of runtime; "
+            "Beat 12 lands a 1-line full-circle loop back to Beat 1 for replays; "
+            "each beat has pose, diagram (brain|clock|wave|campfire|bars|calendar|phone|eye|mic|heart|crowd|door|question), "
+            "caption (2-4 uppercase words), text (1 crisp sentence, zero AI cliches))."
         )
     else:
         schema_note = (
