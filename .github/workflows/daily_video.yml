@@ -2,7 +2,7 @@ name: Daily Evening Long-Form (oddlyHuman HQ)
 
 on:
   schedule:
-    - cron: '0 12 * * *' # ~5:30 PM IST
+    - cron: '17 12 * * *' # ~5:30 PM IST
   workflow_dispatch:
 
 permissions:
@@ -40,8 +40,19 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python render_and_upload.py --out-dir build_long
 
+      - name: QA gate check (before Release)
+        run: |
+          python - << 'EOF'
+          import json
+          meta = json.loads(open("build_long/long_meta.json", encoding="utf-8").read())
+          if not meta.get("qa_passed", False):
+              raise SystemExit(f"QA gate failed; release NOT created: {meta.get('qa_details')}")
+          print("QA gate passed")
+          EOF
+
       - name: Upload assets to GitHub Release & trigger Make.com webhook
         env:
+          GITHUB_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
         run: |
