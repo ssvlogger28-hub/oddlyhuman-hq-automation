@@ -79,12 +79,15 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
     """Optional Gemini API generator for 1,400-1,650 word Storyline v3 beats."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
+        print("[WARN] GEMINI_API_KEY is missing; skipping Gemini generation.")
         return None
 
     try:
         from google import genai
-    except ImportError:
+      except ImportError as exc:
+        print(f"[WARN] google-genai import failed: {exc}")
         return None
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
     prompt = (
         "Write an original, fact-checked YouTube documentary narration script for an English "
@@ -93,7 +96,7 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
         f"Core brief (ONLY use verifiable facts here; never invent statistics or fake studies): {topic['topic_brief']}\n"
         f"Verified sources to stay consistent with: {', '.join(topic['sources'])}\n\n"
         "STRICT RULES:\n"
-        "- Total spoken words MUST be between 1400 and 1600 words (~8.5 to 10 minutes).\n"
+      "- Total spoken words MUST be between 1450 and 1600 words (~8.5 to 10 minutes). Write rich paragraphs of ~150 words each.\n"
         "- Open-Loop No-Spoiler structure: fast curiosity hook in first 15 seconds, escalating "
         "evidence/psychology/history in the middle, 'why most people get this wrong' myth-bust, "
         "and hold the final reveal/twist until ~88% of the script.\n"
@@ -103,20 +106,32 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
         "caption (short 2-5 word uppercase overlay), text (spoken narration paragraph)."
     )
 
-    try:
-        client = genai.Client(api_key=api_key)
-        resp = client.models.generate_content(model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"), contents=prompt, config={"response_mime_type": "application/json"})
-        raw = (resp.text or "").strip()
-        raw = re.sub(r"^```json\s*|\s*```$", "", raw, flags=re.IGNORECASE | re.DOTALL).strip()
-        beats = json.loads(raw)
-        if isinstance(beats, list) and len(beats) >= 8:
+  client = genai.Client(api_key=api_key)
+    for attempt in range(2):
+        try:
+            active_prompt = prompt if attempt == 0 else (
+                prompt + "\n\nIMPORTANT: Your previous draft was too short. Expand every beat to 150-170 spoken words so the total reaches 1500+ words."
+            )
+            resp = client.models.generate_content(
+                model=model_name,
+                contents=active_prompt,
+                config={"response_mime_type": "application/json"},
+            )
+            raw = (resp.text or "").strip()
+            raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.IGNORECASE | re.DOTALL).strip()
+            beats = json.loads(raw)
+            if not isinstance(beats, list) or len(beats) < 8:
+                print(f"[WARN] Gemini attempt {attempt+1} invalid beats count: {len(beats) if isinstance(beats, list) else type(beats)}")
+                continue
             for b in beats:
                 b["text"] = strip_cliches(str(b.get("text", "")))
             total = sum(count_words(b["text"]) for b in beats)
             if 1250 <= total <= 1850:
+                print(f"[OK] Gemini ({model_name}) generated {len(beats)} beats / {total} words.")
                 return beats
-    except Exception as exc:  # pragma: no cover - runtime fallback
-        print(f"[WARN] Gemini generation skipped/fallback: {exc}")
+            print(f"[WARN] Gemini attempt {attempt+1} word count out of range: {total} (target 1250-1850)")
+        except Exception as exc:  # pragma: no cover - runtime fallback
+            print(f"[WARN] Gemini attempt {attempt+1} error ({model_name}): {exc}")
     return None
 
 
