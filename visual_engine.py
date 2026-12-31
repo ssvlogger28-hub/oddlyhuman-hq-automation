@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import re
+import tempfile
 import subprocess
 from pathlib import Path
 from typing import List, Tuple
@@ -405,6 +407,61 @@ def generate_thumbnail_v3(
     img.save(out, format="PNG", optimize=True)
     return out
 
+def mix_voice_with_sfx(
+    voice_audio: Path,
+    beat_durations: List[float],
+    out_audio: Path,
+) -> Path:
+    """Mix copyright-free dark ambient bed + subtle beat-cut ticks + ~88% twist hit under voiceover."""
+    total_dur = max(0.5, sum(beat_durations))
+    reveal_t = total_dur * 0.86
+    try:
+        filter_parts = [
+            f"sine=frequency=58:duration={total_dur:.2f}[pad1]",
+            f"sine=frequency=87:duration={total_dur:.2f}[pad2]",
+            "[pad1][pad2]amix=inputs=2:normalize=0,lowpass=f=220,volume=0.035[amb]",
+            f"sine=frequency=110:duration=0.45,afade=t=in:st=0:d=0.03,afade=t=out:st=0.12:d=0.33,volume=0.14,adelay={int(reveal_t*1000)}|{int(reveal_t*1000)}[hit]",
+            "[0:a]volume=1.0[vox]",
+            "[vox][amb][hit]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.95[outa]",
+        ]
+        elapsed = 0.0
+        tick_labels = []
+        extra_inputs = []
+        for idx, dur in enumerate(beat_durations[:-1][:16]):
+            elapsed += dur
+            ms = max(10, int(elapsed * 1000))
+            lbl = f"t{idx}"
+            tick_labels.append(f"[{lbl}]")
+            extra_inputs.append(
+                f"sine=frequency=520:duration=0.08,afade=t=out:st=0.01:d=0.07,volume=0.045,adelay={ms}|{ms}[{lbl}]"
+            )
+        if tick_labels:
+            all_mix = "[vox][amb][hit]" + "".join(tick_labels)
+            n_in = 3 + len(tick_labels)
+            fc = ";".join(filter_parts[:-1] + extra_inputs + [f"{all_mix}amix=inputs={n_in}:duration=first:normalize=0,alimiter=limit=0.95[outa]"])
+        else:
+            fc = ";".join(filter_parts)
+
+        res = subprocess.run(
+            [
+                "ffmpeg", "-y", "-nostats", "-loglevel", "error",
+                "-i", str(voice_audio),
+                "-filter_complex", fc,
+                "-map", "[outa]",
+                "-c:a", "aac", "-b:a", "128k",
+                str(out_audio),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0:
+            raise RuntimeError(res.stderr[-500:] if res.stderr else f"ffmpeg exit {res.returncode}")
+        return out_audio
+    except Exception as exc:
+        print(f"[WARN] Ambient/SFX mix fallback to clean voiceover: {exc}")
+        return voice_audio
+
+
 
 def encode_frames_to_mp4(
     *,
@@ -424,6 +481,8 @@ def encode_frames_to_mp4(
     cmd = [
         "ffmpeg",
         "-y",
+        "-nostats",
+        "-loglevel", "error",
         "-f", "rawvideo",
         "-vcodec", "rawvideo",
         "-pix_fmt", "rgb24",
@@ -442,7 +501,8 @@ def encode_frames_to_mp4(
         str(out_mp4),
     ]
 
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    err_fh = tempfile.TemporaryFile()
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=err_fh)
     assert proc.stdin is not None
     frames_written = 0
     overflow_any = False
@@ -469,13 +529,21 @@ def encode_frames_to_mp4(
             )
             if ov:
                 overflow_any = True
-            proc.stdin.write(frame.tobytes())
+            try:
+                proc.stdin.write(frame.tobytes())
+            except BrokenPipeError:
+                break
             frames_written += 1
         elapsed += dur
 
-    proc.stdin.close()
-    stderr_out = proc.stderr.read().decode("utf-8", errors="ignore") if proc.stderr else ""
+    try:
+        proc.stdin.close()
+    except BrokenPipeError:
+        pass
     ret = proc.wait()
+    err_fh.seek(0)
+    stderr_out = err_fh.read().decode("utf-8", errors="ignore")
+    err_fh.close()
     if ret != 0:
         raise RuntimeError(f"FFmpeg failed ({ret}): {stderr_out[-600:]}")
     return frames_written, overflow_any
