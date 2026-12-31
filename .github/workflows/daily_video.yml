@@ -1,0 +1,68 @@
+name: Daily Evening Long-Form (oddlyHuman HQ)
+
+on:
+  schedule:
+    - cron: '0 12 * * *' # ~5:30 PM IST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render-and-publish-long:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg & fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Syntax check
+        run: python -m py_compile storyline_engine.py visual_engine.py render_and_upload.py
+
+      - name: Render Evening Long-Form (16:9 1280x720, 8-10 min)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python render_and_upload.py --out-dir build_long
+
+      - name: Upload assets to GitHub Release & trigger Make.com webhook
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+        run: |
+          TAG="long-$(date -u +'%Y%m%d-%H%M%S')"
+          gh release create "$TAG" build_long/long.mp4 build_long/long_thumb.png build_long/long_meta.json \
+            --title "oddlyHuman Long $TAG" \
+            --notes "Automated Evening Long-Form release"
+          VIDEO_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/long.mp4"
+          THUMB_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/long_thumb.png"
+          export VIDEO_URL THUMB_URL
+          python - << 'EOF'
+          import json, os, requests
+          meta = json.loads(open("build_long/long_meta.json", encoding="utf-8").read())
+          meta["video_url"] = os.environ["VIDEO_URL"]
+          meta["thumbnail_url"] = os.environ["THUMB_URL"]
+          if not meta.get("qa_passed", False):
+              raise SystemExit(f"QA gate failed; webhook NOT called: {meta.get('qa_details')}")
+          url = os.environ.get("MAKE_WEBHOOK_URL", "").strip()
+          if not url:
+              raise SystemExit("MAKE_WEBHOOK_URL secret is missing.")
+          r = requests.post(url, json=meta, timeout=60)
+          r.raise_for_status()
+          print("Webhook sent:", r.status_code)
+          EOF
