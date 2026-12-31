@@ -25,7 +25,7 @@ from storyline_engine import (
     select_voice_ab,
     strip_cliches,
 )
-from visual_engine import encode_frames_to_mp4, generate_thumbnail_v3
+from visual_engine import encode_frames_to_mp4, generate_thumbnail_v3, mix_voice_with_sfx
 
 
 def probe_duration(path: Path) -> float:
@@ -48,8 +48,16 @@ async def synth_beats_edge_tts(beats: List[dict], voice: str, tmp_dir: Path) -> 
     durations: List[float] = []
     for idx, beat in enumerate(beats):
         mp3 = tmp_dir / f"long_beat_{idx:02d}.mp3"
-        comm = edge_tts.Communicate(strip_cliches(beat["text"]), voice=voice, rate="+2%")
-        await comm.save(str(mp3))
+        for _att in range(3):
+            try:
+                comm = edge_tts.Communicate(strip_cliches(beat["text"]), voice=voice, rate="+2%")
+                await comm.save(str(mp3))
+                if mp3.exists() and mp3.stat().st_size > 0:
+                    break
+            except Exception:
+                if _att == 2:
+                    raise
+                await asyncio.sleep(1.5 * (_att + 1))
         paths.append(mp3)
         durations.append(probe_duration(mp3))
     return paths, durations
@@ -81,7 +89,8 @@ def concat_audio(parts: List[Path], out_audio: Path) -> None:
     list_file = out_audio.parent / "long_concat.txt"
     with open(list_file, "w", encoding="utf-8") as fh:
         for p in parts:
-            fh.write(f"file '{p.resolve()}'\n")
+            esc = str(p.resolve()).replace("'", "'\\''")
+            fh.write(f"file '{esc}'\n")
     subprocess.check_call(
         [
             "ffmpeg", "-y", "-f", "concat", "-safe", "0",
@@ -130,8 +139,9 @@ def main() -> None:
     else:
         audio_parts, beat_durations = asyncio.run(synth_beats_edge_tts(beats, voice, tmp_dir))
 
-    full_audio = out_dir / "long_audio.m4a"
-    concat_audio(audio_parts, full_audio)
+    raw_audio = out_dir / "long_voice_raw.m4a"
+    concat_audio(audio_parts, raw_audio)
+    full_audio = mix_voice_with_sfx(raw_audio, beat_durations, out_dir / "long_audio.m4a")
     total_dur = probe_duration(full_audio)
 
     out_mp4 = out_dir / "long.mp4"
