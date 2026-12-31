@@ -383,7 +383,8 @@ def generate_thumbnail_v3(
     draw.polygon(arrow_head, fill=AMBER)
 
     # 2-4 huge high-contrast words on right (auto-shrink so text never overflows)
-    safe_words = " ".join(words.upper().split()[:4])
+    words_str = " ".join(str(w) for w in words) if isinstance(words, (list, tuple)) else str(words)
+    safe_words = " ".join(words_str.upper().split()[:4])
     max_text_w = int(width * 0.42)
     font_size = 104 if width > height else 86
     t_font = load_font(font_size, bold=True)
