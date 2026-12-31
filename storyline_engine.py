@@ -393,13 +393,13 @@ def build_make_payload(
     qa_result: Dict[str, Any],
 ) -> Dict[str, Any]:
     return {
-        "channel": "@oddlyHuman HQ",
+        "channel": "oddlyHuman HQ",
         "kind": kind,
         "title": title,
         "description": description,
         "tags": tags[:8],
         "category_id": "27",  # Education
-        "privacy": "public",
+        "privacy": "unlisted",
         "made_for_kids": False,
         "contains_synthetic_media": True,  # AI / Altered Content = Yes
         "language": "en",
