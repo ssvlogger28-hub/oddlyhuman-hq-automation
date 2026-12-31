@@ -2,7 +2,7 @@ name: Daily Morning Short (oddlyHuman HQ)
 
 on:
   schedule:
-    - cron: '30 4 * * *' # ~10:00 AM IST
+    - cron: '37 4 * * *' # ~10:00 AM IST
   workflow_dispatch:
 
 permissions:
@@ -36,12 +36,21 @@ jobs:
         run: python -m py_compile storyline_engine.py visual_engine.py render_short.py
 
       - name: Render Morning Short (9:16 720x1280)
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python render_short.py --out-dir build_short
+
+      - name: QA gate check (before Release)
+        run: |
+          python - << 'EOF'
+          import json
+          meta = json.loads(open("build_short/short_meta.json", encoding="utf-8").read())
+          if not meta.get("qa_passed", False):
+              raise SystemExit(f"QA gate failed; release NOT created: {meta.get('qa_details')}")
+          print("QA gate passed")
+          EOF
 
       - name: Upload assets to GitHub Release & trigger Make.com webhook
         env:
+          GITHUB_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
         run: |
