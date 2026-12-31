@@ -224,6 +224,17 @@ def draw_diagram(
         draw.text((cx, cy - 2 * scale), "?", font=font, fill=AMBER, anchor="mm")
 
 
+POSES = ["thinking", "pointing", "walking", "startled"]
+DIAGRAMS = ["brain", "clock", "wave", "campfire", "bars", "calendar", "question"]
+
+
+def _split_subtitle_chunks(text: str, words_per_chunk: int = 4) -> List[str]:
+    words = text.split()
+    if not words:
+        return []
+    return [" ".join(words[i:i + words_per_chunk]).upper() for i in range(0, len(words), words_per_chunk)]
+
+
 def render_frame(
     bg: Image.Image,
     *,
@@ -235,45 +246,99 @@ def render_frame(
     local_t: float,
     progress: float,
     is_vertical: bool = False,
+    beat_dur: float = 5.0,
+    beat_text: str = "",
 ) -> Tuple[Image.Image, bool]:
-    """Render one animated frame and report whether any caption overflow occurred."""
+    """Render one dynamic animated frame with sub-shot camera cuts & kinetic captions."""
     frame = bg.copy()
     draw = ImageDraw.Draw(frame)
 
+    sub_dur = 2.4 if is_vertical else 4.5
+    sub_idx = int(local_t // sub_dur)
+    sub_phase = (local_t % sub_dur) / sub_dur
+    zoom = 1.0 + 0.07 * sub_phase
+
+    # Rotate pose/diagram cleanly every sub-shot so visuals never stall
+    base_p = POSES.index(pose) if pose in POSES else 0
+    base_d = DIAGRAMS.index(diagram) if diagram in DIAGRAMS else 0
+    active_pose = POSES[(base_p + sub_idx) % len(POSES)] if sub_idx > 0 else pose
+    active_diagram = DIAGRAMS[(base_d + (sub_idx // 2)) % len(DIAGRAMS)] if sub_idx >= 2 else diagram
+    flip_layout = (sub_idx % 2 == 1)
+
+    # Ambient drifting dust motes (keeps dark spotlight room alive)
+    for m in range(10):
+        mx = (width * ((m * 0.137 + 0.05) % 1.0) + math.sin(local_t * 0.7 + m * 1.9) * 18) % width
+        my = (height * ((m * 0.213 + 0.08) % 1.0) - (local_t * (10 + (m % 4) * 5))) % height
+        r = 1.5 + (m % 2)
+        draw.ellipse((mx - r, my - r, mx + r, my + r), fill=(68, 66, 62))
+
+    # Kinetic live subtitle chunking (changes every few seconds with narration)
+    chunks = _split_subtitle_chunks(beat_text, 3 if is_vertical else 5)
+    if chunks:
+        c_idx = min(len(chunks) - 1, int((local_t / max(beat_dur, 0.01)) * len(chunks)))
+        active_sub = chunks[c_idx]
+    else:
+        active_sub = ""
+
+    overflow = False
     if is_vertical:
-        # 9:16 Short (720x1280)
-        cap_font = load_font(42, bold=True)
-        lines, overflow = wrap_text_safe(draw, caption, cap_font, width - 90)
-        y_cap = 220
+        # 9:16 Short (720x1280) - resets every 2.4s
+        cap_font = load_font(38, bold=True)
+        lines, ov1 = wrap_text_safe(draw, caption, cap_font, width - 90)
+        overflow = overflow or ov1
+        y_cap = 185
         for line in lines:
-            draw.text((width // 2, y_cap), line, font=cap_font, fill=CHALK, anchor="mm")
-            y_cap += 54
+            draw.text((width // 2, y_cap), line, font=cap_font, fill=AMBER, anchor="mm")
+            y_cap += 48
 
-        draw_diagram(draw, diagram, width * 0.5, height * 0.43, 1.35, local_t)
-        draw_stickman(draw, width * 0.5, height * 0.72, 1.35, pose, local_t)
+        diag_y = height * (0.40 if not flip_layout else 0.43)
+        man_y = height * (0.71 if not flip_layout else 0.69)
+        draw_diagram(draw, active_diagram, width * 0.5, diag_y, 1.32 * zoom, local_t)
+        draw_stickman(draw, width * 0.5, man_y, 1.32 * zoom, active_pose, local_t)
 
-        # Progress line
+        if active_sub:
+            sub_font = load_font(34, bold=True)
+            slines, ov2 = wrap_text_safe(draw, active_sub, sub_font, width - 96)
+            overflow = overflow or ov2
+            ys = height - 210
+            for sline in slines[:2]:
+                draw.text((width // 2, ys), sline, font=sub_font, fill=CHALK, anchor="mm")
+                ys += 42
+
         draw.rectangle((48, height - 110, width - 48, height - 102), fill=(48, 50, 56))
         draw.rectangle((48, height - 110, 48 + int((width - 96) * max(0.0, min(1.0, progress))), height - 102), fill=AMBER)
     else:
-        # 16:9 Long-Form (1280x720)
-        cap_font = load_font(40, bold=True)
-        lines, overflow = wrap_text_safe(draw, caption, cap_font, width - 160)
-        y_cap = 92
+        # 16:9 Long-Form (1280x720) - resets every 4.5s
+        cap_font = load_font(36, bold=True)
+        lines, ov1 = wrap_text_safe(draw, caption, cap_font, width - 160)
+        overflow = overflow or ov1
+        y_cap = 76
         for line in lines:
-            draw.text((width // 2, y_cap), line, font=cap_font, fill=CHALK, anchor="mm")
-            y_cap += 50
+            draw.text((width // 2, y_cap), line, font=cap_font, fill=AMBER, anchor="mm")
+            y_cap += 44
 
-        draw_stickman(draw, width * 0.30, height * 0.58, 1.35, pose, local_t)
-        draw_diagram(draw, diagram, width * 0.70, height * 0.50, 1.45, local_t)
+        man_x = width * (0.70 if flip_layout else 0.30)
+        diag_x = width * (0.30 if flip_layout else 0.70)
+        draw_stickman(draw, man_x, height * 0.56, 1.32 * zoom, active_pose, local_t)
+        draw_diagram(draw, active_diagram, diag_x, height * 0.48, 1.40 * zoom, local_t)
 
         # Subtle connecting dotted arrow line between stickman and diagram
-        x_start, x_end = int(width * 0.42), int(width * 0.55)
-        ym = int(height * 0.49)
-        for dx in range(x_start, x_end, 18):
-            draw.line((dx, ym, min(dx + 9, x_end), ym), fill=MUTED, width=3)
+        x_start, x_end = int(width * 0.42), int(width * 0.58)
+        ym = int(height * 0.48)
+        shift = int((local_t * 28) % 18)
+        for dx in range(x_start + shift, x_end, 18):
+            draw.line((dx, ym, min(dx + 8, x_end), ym), fill=MUTED, width=3)
 
-        # Brand badge + progress line
+        # Kinetic lower-third subtitle
+        if active_sub:
+            sub_font = load_font(28, bold=True)
+            slines, ov2 = wrap_text_safe(draw, active_sub, sub_font, width - 220)
+            overflow = overflow or ov2
+            ys = height - 88
+            for sline in slines[:2]:
+                draw.text((width // 2, ys), sline, font=sub_font, fill=CHALK, anchor="mm")
+                ys += 36
+
         badge_font = load_font(18, bold=True)
         draw.text((44, height - 36), "oddlyHuman HQ", font=badge_font, fill=MUTED, anchor="lm")
         draw.rectangle((44, height - 18, width - 44, height - 12), fill=(44, 46, 52))
@@ -317,7 +382,7 @@ def generate_thumbnail_v3(
     ]
     draw.polygon(arrow_head, fill=AMBER)
 
-    # 2-4 huge high-contrast words on right (safe from bottom-right duration badge)
+    # 2-4 huge high-contrast words on right (auto-shrink so text never overflows)
     safe_words = " ".join(words.upper().split()[:4])
     max_text_w = int(width * 0.42)
     font_size = 104 if width > height else 86
@@ -327,8 +392,8 @@ def generate_thumbnail_v3(
         font_size -= 6
         t_font = load_font(font_size, bold=True)
         lines, overflow = wrap_text_safe(draw, safe_words, t_font, max_text_w)
-    line_step = int(font_size * 1.1)
     y = int(height * 0.58)
+    line_step = int(font_size * 1.1)
     for idx, line in enumerate(lines[:2]):
         color = AMBER if idx == len(lines[:2]) - 1 else CHALK
         draw.text((width * 0.74, y), line, font=t_font, fill=color, anchor="mm")
@@ -383,7 +448,8 @@ def encode_frames_to_mp4(
     elapsed = 0.0
 
     for beat, dur in zip(beats, beat_durations):
-        n_frames = max(1, int(round(dur * fps)))
+        target_end_frames = int(round((elapsed + dur) * fps))
+        n_frames = max(1, target_end_frames - frames_written)
         for i in range(n_frames):
             local_t = i / fps
             progress = (elapsed + local_t) / max(total_dur, 0.01)
@@ -397,6 +463,8 @@ def encode_frames_to_mp4(
                 local_t=local_t,
                 progress=progress,
                 is_vertical=is_vertical,
+                beat_dur=dur,
+                beat_text=beat.get("text", ""),
             )
             if ov:
                 overflow_any = True
