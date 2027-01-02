@@ -96,7 +96,7 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
         f"Core brief (ONLY use verifiable facts here; never invent statistics or fake studies): {topic['topic_brief']}\n"
         f"Verified sources to stay consistent with: {', '.join(topic['sources'])}\n\n"
         "STRICT STORYLINE v4 RETENTION RULES:\n"
-        "- Total spoken words MUST be between 1450 and 1600 words (~8.5 to 10 minutes). Write 10 beats of ~150 words each.\n"
+        "- Total spoken words MUST be between 1500 and 1650 words (~9 to 10 minutes, above YouTube 8:00 mid-roll). Write 10 beats of ~155-165 words each.\n"
         "- Beat 1 (0-40s Hook): Start directly inside a relatable second-person moment ('Right now...' or 'Think about the last time...'), "
         "then shatter the normal assumption with one specific strange fact. Open ONE big unanswered question. Zero intros.\n"
         "- Beats 2-7 (Escalating Open Loops): Every beat MUST end with a micro-cliffhanger / forward pull ('But that creates a weirder problem...', "
@@ -146,19 +146,19 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
                 for b in beats:
                     b["text"] = strip_cliches(str(b.get("text", "")))
                 total = sum(count_words(b["text"]) for b in beats)
-                if 1320 <= total <= 1650:
+                if 1420 <= total <= 1680:
                     print(f"[OK] Gemini ({active_model}) generated {len(beats)} beats / {total} words.")
                     return beats
-                if 1250 <= total <= 1850:
-                    diff = abs(total - 1485)
+                if 1350 <= total <= 1850:
+                    diff = abs(total - 1550)
                     if diff < best_diff:
                         best_diff = diff
                         best_beats = beats
-                if total < 1320:
+                if total < 1420:
                     feedback = f"\n\nIMPORTANT: Your previous draft had only {total} words (too short). Expand EVERY beat to 155-170 spoken words so the total is 1450-1580 words."
                 else:
                     feedback = f"\n\nIMPORTANT: Your previous draft had {total} words (too long). Tighten EVERY beat to 140-150 spoken words so the total is 1450-1580 words."
-                print(f"[WARN] Gemini attempt {attempt_num} ({active_model}) word count out of range: {total} (ideal 1320-1650)")
+                print(f"[WARN] Gemini attempt {attempt_num} ({active_model}) word count out of range: {total} (ideal 1420-1680)")
             except Exception as exc:  # pragma: no cover - runtime fallback
                 err_s = str(exc)
                 print(f"[WARN] Gemini attempt {attempt_num} error ({active_model}): {err_s}")
@@ -395,11 +395,11 @@ def run_qa_gate(
 
     # 2. Duration / sync target
     if kind == "long":
-        dur_ok = 460 <= duration_sec <= 780 and 1250 <= word_count <= 1900
-        detail = f"{duration_sec:.1f}s / {word_count} words (target 8-12.5m, 1250-1900w)"
+        dur_ok = 485 <= duration_sec <= 780 and 1320 <= word_count <= 1900
+        detail = f"{duration_sec:.1f}s / {word_count} words (target 8:05-12.5m mid-roll, 1320-1900w)"
     else:
-        dur_ok = 30 <= duration_sec <= 59
-        detail = f"{duration_sec:.1f}s / {word_count} words (target 35-55s)"
+        dur_ok = 35 <= duration_sec <= 59
+        detail = f"{duration_sec:.1f}s / {word_count} words (target 40-55s)"
     checks["2_audio_video_sync_duration"] = {"pass": dur_ok, "detail": detail}
 
     # 3. Animated engine active (never static single slide)
