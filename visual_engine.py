@@ -455,7 +455,7 @@ def render_frame(
     sub_idx = int(local_t // sub_dur)
     sub_t = local_t % sub_dur
     sub_phase = sub_t / sub_dur
-    trans_p = _ease_out_cubic(sub_t / 0.28) if sub_idx > 0 or local_t < 0.28 else 1.0
+    trans_p = _ease_out_cubic(sub_t / 0.50) if sub_idx > 0 or local_t < 0.50 else 1.0
 
     # Script-aware prop for first shot, then purposeful visual progression
     smart_diagram = infer_prop_from_text(beat_text, caption, diagram)
@@ -674,7 +674,7 @@ def mix_voice_with_sfx(
             "[pad1][pad2]amix=inputs=2:normalize=0,lowpass=f=220,volume=0.035[amb]",
             f"sine=frequency=110:duration=0.45,afade=t=in:st=0:d=0.03,afade=t=out:st=0.12:d=0.33,volume=0.14,adelay={int(reveal_t*1000)}|{int(reveal_t*1000)}[hit]",
             "[0:a]volume=1.0[vox]",
-            "[vox][amb][hit]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.95[outa]",
+            "[vox][amb][hit]amix=inputs=3:duration=first:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.95[outa]",
         ]
         # Build lightweight transition ticks only for up to 16 beat boundaries
         elapsed = 0.0
@@ -691,7 +691,7 @@ def mix_voice_with_sfx(
         if tick_labels:
             all_mix = "[vox][amb][hit]" + "".join(tick_labels)
             n_in = 3 + len(tick_labels)
-            fc = ";".join(filter_parts[:-1] + extra_inputs + [f"{all_mix}amix=inputs={n_in}:duration=first:normalize=0,alimiter=limit=0.95[outa]"])
+            fc = ";".join(filter_parts[:-1] + extra_inputs + [f"{all_mix}amix=inputs={n_in}:duration=first:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.95[outa]"])
         else:
             fc = ";".join(filter_parts)
 
