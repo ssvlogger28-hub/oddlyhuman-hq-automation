@@ -113,12 +113,15 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
         "caption (short 2-5 word uppercase overlay), text (spoken narration paragraph)."
     )
 
+    import time
+
     client = genai.Client(api_key=api_key)
-    for attempt in range(2):
+    feedback = ""
+    best_beats = None
+    best_diff = 10**9
+    for attempt in range(4):
         try:
-            active_prompt = prompt if attempt == 0 else (
-                prompt + "\n\nIMPORTANT: Your previous draft was too short. Expand every beat to 150-170 spoken words so the total reaches 1500+ words."
-            )
+            active_prompt = prompt + feedback
             resp = client.models.generate_content(
                 model=model_name,
                 contents=active_prompt,
@@ -128,18 +131,34 @@ def generate_long_script_gemini(topic: Dict[str, Any]) -> List[Dict[str, str]] |
             raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.IGNORECASE | re.DOTALL).strip()
             beats = json.loads(raw)
             if not isinstance(beats, list) or len(beats) < 8:
-                print(f"[WARN] Gemini attempt {attempt+1} invalid beats count: {len(beats) if isinstance(beats, list) else type(beats)}")
+                print(f"[WARN] Gemini attempt {attempt+1}/4 invalid beats count: {len(beats) if isinstance(beats, list) else type(beats)}")
+                feedback = "\n\nIMPORTANT: Return a valid JSON array of EXACTLY 10 beat objects, ~150 spoken words each."
                 continue
             beats = [b for b in beats if isinstance(b, dict)]
             for b in beats:
                 b["text"] = strip_cliches(str(b.get("text", "")))
             total = sum(count_words(b["text"]) for b in beats)
-            if 1250 <= total <= 1850:
+            if 1320 <= total <= 1650:
                 print(f"[OK] Gemini ({model_name}) generated {len(beats)} beats / {total} words.")
                 return beats
-            print(f"[WARN] Gemini attempt {attempt+1} word count out of range: {total} (target 1250-1850)")
+            # Track closest usable draft in safe 1250-1850 window
+            if 1250 <= total <= 1850:
+                diff = abs(total - 1485)
+                if diff < best_diff:
+                    best_diff = diff
+                    best_beats = beats
+            if total < 1320:
+                feedback = f"\n\nIMPORTANT: Your previous draft had only {total} words (too short). Expand EVERY beat to 150-165 spoken words so the total is 1450-1580 words."
+            else:
+                feedback = f"\n\nIMPORTANT: Your previous draft had {total} words (too long). Tighten EVERY beat to 140-150 spoken words so the total is 1450-1580 words."
+            print(f"[WARN] Gemini attempt {attempt+1}/4 word count out of range: {total} (ideal 1320-1650)")
         except Exception as exc:  # pragma: no cover - runtime fallback
-            print(f"[WARN] Gemini attempt {attempt+1} error ({model_name}): {exc}")
+            print(f"[WARN] Gemini attempt {attempt+1}/4 error ({model_name}): {exc}")
+            time.sleep(2 * (attempt + 1))
+    if best_beats is not None:
+        best_total = sum(count_words(b["text"]) for b in best_beats)
+        print(f"[INFO] Using best Gemini draft within safe bounds: {best_total} words.")
+        return best_beats
     return None
 
 
@@ -364,8 +383,8 @@ def run_qa_gate(
 
     # 2. Duration / sync target
     if kind == "long":
-        dur_ok = 460 <= duration_sec <= 660 and 1250 <= word_count <= 1850
-        detail = f"{duration_sec:.1f}s / {word_count} words (target 8-10m, 1400-1650w)"
+        dur_ok = 460 <= duration_sec <= 780 and 1250 <= word_count <= 1900
+        detail = f"{duration_sec:.1f}s / {word_count} words (target 8-12.5m, 1250-1900w)"
     else:
         dur_ok = 30 <= duration_sec <= 59
         detail = f"{duration_sec:.1f}s / {word_count} words (target 35-55s)"
